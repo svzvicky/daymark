@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Daymark — private daily tracker",
+  "short_name": "Daymark",
+  "description": "A private space for small habits and everyday spending.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f4f0",
+  "theme_color": "#f5f4f0",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
