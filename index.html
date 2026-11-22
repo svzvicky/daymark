@@ -37,7 +37,7 @@
           </div>
 
           <div class="dashboard-grid">
-            <section class="card habit-card" aria-labelledby="habit-heading">
+            <section class="card habit-card" id="habit-card" aria-labelledby="habit-heading">
               <div class="card-heading">
                 <div class="section-icon habit-icon" aria-hidden="true">✳</div>
                 <div>
@@ -48,16 +48,17 @@
                   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
                 </button>
               </div>
+              <div id="habit-switcher" class="habit-switcher" role="group" aria-label="Choose a habit" hidden></div>
               <p class="card-copy" id="habit-goal-copy">Notice the moment. Choose what helps.</p>
-              <div class="habit-actions" role="group" aria-label="Log a habit check-in">
+              <div class="habit-actions" id="habit-actions" role="group" aria-label="Log a habit check-in">
                 <button class="action-button soft" data-habit="urge"><span class="action-symbol">◌</span><span>Urge</span></button>
                 <button class="action-button soft" data-habit="handled"><span class="action-symbol">✓</span><span>Handled</span></button>
                 <button class="action-button soft" data-habit="occurrence"><span class="action-symbol">↻</span><span>Occurrence</span></button>
               </div>
               <div class="habit-summary">
-                <div><strong id="habit-week-count">0</strong><span>check-ins this week</span></div>
+                <div><strong id="habit-week-count">0</strong><span id="habit-week-label">check-ins this week</span></div>
                 <div class="summary-divider"></div>
-                <div><strong id="habit-month-occurrences">0</strong><span>occurrences this month</span></div>
+                <div><strong id="habit-month-occurrences">0</strong><span id="habit-month-label">occurrences this month</span></div>
               </div>
               <div class="recent-entry" id="habit-recent"><span class="tiny-dot"></span><span>No check-ins yet. Start whenever you’re ready.</span></div>
             </section>
@@ -136,12 +137,15 @@
           </div>
           <section class="card settings-card">
             <div class="setting-block">
-              <div><h2>Your habit</h2><p>Choose a discreet label and a goal that feels right for you.</p></div>
-              <label for="habit-name" class="field-label">Label</label>
-              <input id="habit-name" type="text" maxlength="28" placeholder="Private habit" />
-              <label for="habit-goal" class="field-label">Goal</label>
-              <select id="habit-goal"><option value="reduce">Reduce or change a habit</option><option value="stop">Work toward stopping a habit</option></select>
-              <button class="secondary-button" id="save-habit-settings">Save habit settings</button>
+              <div><h2>Your habits</h2><p>New habits track whether you followed them each day and the time you did them. Your original habit keeps its existing check-ins.</p></div>
+              <div id="habit-management-list" class="habit-management-list"></div>
+              <form id="add-habit-form" class="add-habit-form">
+                <label class="field-label" for="new-habit-name">Add a habit</label>
+                <input id="new-habit-name" name="name" type="text" maxlength="28" placeholder="e.g. Read before bed" autocomplete="off" required />
+                <label class="field-label" for="new-habit-mode">Tracking type</label>
+                <select id="new-habit-mode" name="mode"><option value="daily">Daily tracker — followed and time</option><option value="urge">Urge-based — urges and occurrences</option></select>
+                <button class="secondary-button" type="submit">＋ Add habit</button>
+              </form>
             </div>
             <div class="setting-block backup-block">
               <div><h2>Private data & backups</h2><p>Your records are stored in this browser on this device. Export a backup before changing or clearing browser data.</p></div>
@@ -166,6 +170,7 @@
         <p class="eyebrow">QUICK CHECK-IN</p>
         <h2 id="habit-dialog-title">Log a moment</h2>
         <p class="modal-copy" id="habit-dialog-copy">This is just for you. A short note is optional.</p>
+        <div id="habit-time-field" class="modal-time-field" hidden><label for="habit-time" class="field-label">What time did you follow it?</label><input id="habit-time" type="time" /></div>
         <label for="habit-context" class="field-label">Anything you want to remember?</label>
         <textarea id="habit-context" rows="3" maxlength="240" placeholder="A feeling, situation, or what helped…"></textarea>
         <div class="modal-actions"><button class="secondary-button" value="cancel">Cancel</button><button class="primary-button" id="confirm-habit-log" value="save">Save check-in</button></div>
