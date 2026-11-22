@@ -136,6 +136,44 @@
           </div>
         </section>
 
+        <section class="view" id="remember-view" aria-labelledby="remember-title" hidden>
+          <div class="page-heading">
+            <p class="eyebrow">KEEP IT IN MIND</p>
+            <h1 id="remember-title">Remember</h1>
+            <p class="subheading">Small reminders and to-dos, saved privately on this device.</p>
+          </div>
+          <section class="card remember-compose" aria-labelledby="remember-form-title">
+            <div class="card-heading">
+              <div class="section-icon remember-icon" aria-hidden="true">↗</div>
+              <div><p class="eyebrow">CAPTURE IT</p><h2 id="remember-form-title">Add something to remember</h2></div>
+            </div>
+            <form id="remember-form" class="remember-form">
+              <label class="sr-only" for="remember-title-input">What do you need to remember?</label>
+              <input id="remember-title-input" name="title" type="text" maxlength="100" placeholder="e.g. Call the dentist" autocomplete="off" required />
+              <div class="remember-fields">
+                <label class="field-label" for="remember-kind">Type</label>
+                <select id="remember-kind" name="kind"><option value="reminder">Reminder</option><option value="task">To-do</option></select>
+                <label class="field-label" for="remember-date">Date</label>
+                <input id="remember-date" name="date" type="date" />
+                <label class="field-label" for="remember-time">Time <span>optional</span></label>
+                <input id="remember-time" name="time" type="time" />
+              </div>
+              <label class="field-label" for="remember-note">Details <span>optional</span></label>
+              <textarea id="remember-note" name="note" rows="2" maxlength="300" placeholder="Add a little context…"></textarea>
+              <button class="primary-button" type="submit"><span>＋</span> Add to Remember</button>
+            </form>
+          </section>
+          <section class="card remember-list-card" aria-labelledby="remember-list-title">
+            <div class="card-heading compact-heading">
+              <div><p class="eyebrow">YOUR LIST</p><h2 id="remember-list-title">Open items</h2></div>
+              <button class="text-button" id="remember-filter" type="button" data-filter="open">Show completed</button>
+            </div>
+            <p class="remember-notice" id="notification-status">This version checks reminders while Daymark is open. It does not schedule alerts while the app is closed or in the background. A date without a time is checked at 9:00 AM.</p>
+            <button class="secondary-button notification-button" id="enable-notifications" type="button">Allow alerts while open</button>
+            <div id="remember-list" class="remember-list" aria-live="polite"></div>
+          </section>
+        </section>
+
         <section class="view" id="history-view" aria-labelledby="history-title" hidden>
           <div class="page-heading">
             <p class="eyebrow">YOUR RECORDS</p>
@@ -179,6 +217,7 @@
 
       <nav class="bottom-nav" aria-label="Main navigation">
         <button class="nav-item selected" data-view="today" aria-current="page"><span class="nav-icon">⌂</span><span>Today</span></button>
+        <button class="nav-item" data-view="remember"><span class="nav-icon">◷</span><span>Remember</span></button>
         <button class="nav-item" data-view="history"><span class="nav-icon">▤</span><span>History</span></button>
         <button class="nav-item" data-view="settings"><span class="nav-icon">⚙</span><span>Settings</span></button>
       </nav>

@@ -1,15 +1,16 @@
 const DB_NAME = 'daymark-private-v1';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const STORE_EXPENSES = 'expenses';
 const STORE_HABITS = 'habitEntries';
 const STORE_SETTINGS = 'settings';
 const STORE_SECURITY = 'security';
+const STORE_REMINDERS = 'reminders';
 const KDF_ITERATIONS = 600000;
 const VAULT_CHECK = 'daymark-private-vault-v1';
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-const state = { db: null, cryptoKey: null, entries: [], expenses: [], settings: { habits: [], activeHabitId: '', currency: 'EUR' }, selectedHabitKind: 'urge', historyMode: 'expenses', toastTimer: null, lockTimer: null };
+const state = { db: null, cryptoKey: null, entries: [], expenses: [], reminders: [], settings: { habits: [], activeHabitId: '', currency: 'EUR' }, selectedHabitKind: 'urge', historyMode: 'expenses', reminderFilter: 'open', toastTimer: null, lockTimer: null, reminderInterval: null, reminderDeliveryInProgress: false };
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 
@@ -40,6 +41,7 @@ function openDatabase() {
       if (!db.objectStoreNames.contains(STORE_HABITS)) { const habits = db.createObjectStore(STORE_HABITS, { keyPath: 'id' }); habits.createIndex('date', 'date'); }
       if (!db.objectStoreNames.contains(STORE_SETTINGS)) db.createObjectStore(STORE_SETTINGS, { keyPath: 'key' });
       if (!db.objectStoreNames.contains(STORE_SECURITY)) db.createObjectStore(STORE_SECURITY, { keyPath: 'key' });
+      if (!db.objectStoreNames.contains(STORE_REMINDERS)) db.createObjectStore(STORE_REMINDERS, { keyPath: 'id' });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error || new Error('Could not open local storage.'));
@@ -152,14 +154,15 @@ async function createVault(passphrase) {
   const verifyIv = crypto.getRandomValues(new Uint8Array(12));
   const verifyCipherText = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: verifyIv }, key, encoder.encode(VAULT_CHECK));
   const metadata = { key: 'vault', salt: toBase64(salt), iterations: KDF_ITERATIONS, verifyIv: toBase64(verifyIv), verifyCipherText: toBase64(verifyCipherText) };
-  const [expenses, habits, settings] = await Promise.all([rawAllFrom(STORE_EXPENSES), rawAllFrom(STORE_HABITS), rawAllFrom(STORE_SETTINGS)]);
+  const [expenses, habits, settings, reminders] = await Promise.all([rawAllFrom(STORE_EXPENSES), rawAllFrom(STORE_HABITS), rawAllFrom(STORE_SETTINGS), rawAllFrom(STORE_REMINDERS)]);
   const encrypted = {
     [STORE_EXPENSES]: await Promise.all(expenses.map((record) => encryptRecord(STORE_EXPENSES, record, key))),
     [STORE_HABITS]: await Promise.all(habits.map((record) => encryptRecord(STORE_HABITS, record, key))),
     [STORE_SETTINGS]: await Promise.all(settings.map((record) => encryptRecord(STORE_SETTINGS, record, key))),
+    [STORE_REMINDERS]: await Promise.all(reminders.map((record) => encryptRecord(STORE_REMINDERS, record, key))),
     [STORE_SECURITY]: [metadata]
   };
-  await rawPutMany([STORE_EXPENSES, STORE_HABITS, STORE_SETTINGS, STORE_SECURITY], encrypted, [STORE_EXPENSES, STORE_HABITS, STORE_SETTINGS]);
+  await rawPutMany([STORE_EXPENSES, STORE_HABITS, STORE_SETTINGS, STORE_REMINDERS, STORE_SECURITY], encrypted, [STORE_EXPENSES, STORE_HABITS, STORE_SETTINGS, STORE_REMINDERS]);
   state.cryptoKey = key;
 }
 
@@ -197,6 +200,7 @@ async function handleLockSubmit(event) {
     $('#lock-password').value = '';
     $('#lock-confirm').value = '';
     await refresh();
+    await deliverDueReminders();
     resetLockTimer();
   } catch (reason) {
     state.cryptoKey = null;
@@ -223,6 +227,7 @@ function lockApp() {
   state.cryptoKey = null;
   state.entries = [];
   state.expenses = [];
+  state.reminders = [];
   state.settings = { habits: [], activeHabitId: '', currency: 'EUR' };
   setLockScreen(false);
 }
@@ -252,6 +257,7 @@ function setView(name) {
   $$('.view').forEach((view) => { const active = view.id === `${name}-view`; view.hidden = !active; view.classList.toggle('active', active); });
   $$('.nav-item').forEach((button) => { const active = button.dataset.view === name; button.classList.toggle('selected', active); if (active) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current'); });
   if (name === 'history') renderHistory();
+  if (name === 'remember') renderReminders();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -386,9 +392,132 @@ function renderHistory() {
   }
 }
 
+function reminderDueAt(item) {
+  if (!item.dueDate) return Number.POSITIVE_INFINITY;
+  return new Date(`${item.dueDate}T${item.dueTime || '09:00'}`).getTime();
+}
+
+function reminderDateLabel(item) {
+  if (!item.dueDate) return 'No due date';
+  const today = localDateKey();
+  const dayLabel = item.dueDate === today ? 'Today' : item.dueDate < today ? `Overdue · ${prettyDate(item.dueDate, { month: 'short', day: 'numeric' })}` : prettyDate(item.dueDate, { weekday: 'short', month: 'short', day: 'numeric' });
+  return `${dayLabel}${item.dueTime ? ` · ${formatClock(item.dueTime)}` : ''}`;
+}
+
+function renderReminders() {
+  const container = $('#remember-list');
+  if (!container) return;
+  const completedView = state.reminderFilter === 'completed';
+  const items = state.reminders
+    .filter((item) => completedView ? Boolean(item.completedAt) : !item.completedAt)
+    .sort((a, b) => reminderDueAt(a) - reminderDueAt(b) || a.createdAt - b.createdAt);
+  $('#remember-list-title').textContent = completedView ? 'Completed items' : 'Open items';
+  $('#remember-filter').textContent = completedView ? 'Show open' : 'Show completed';
+  $('#remember-filter').dataset.filter = completedView ? 'completed' : 'open';
+  container.innerHTML = items.length ? items.map((item) => `<article class="remember-item ${item.completedAt ? 'completed' : ''}">
+    <button class="remember-check" type="button" data-complete-reminder="${escapeHtml(item.id)}" aria-label="${item.completedAt ? 'Reopen' : 'Complete'} ${escapeHtml(item.title)}">${item.completedAt ? '✓' : ''}</button>
+    <div class="remember-item-main"><div class="remember-item-heading"><strong>${escapeHtml(item.title)}</strong><span class="remember-kind ${item.kind === 'reminder' ? 'reminder' : ''}">${item.kind === 'reminder' ? 'Reminder' : 'To-do'}</span></div>
+      <p class="remember-due ${item.dueDate && item.dueDate < localDateKey() && !item.completedAt ? 'overdue' : ''}">${escapeHtml(reminderDateLabel(item))}</p>${item.note ? `<p class="remember-note">${escapeHtml(item.note)}</p>` : ''}</div>
+    <div class="remember-item-actions"><button class="text-button" type="button" data-convert-reminder="${escapeHtml(item.id)}">${item.kind === 'reminder' ? 'Make to-do' : 'Add reminder'}</button><button class="icon-button quiet" type="button" data-delete-reminder="${escapeHtml(item.id)}" aria-label="Delete ${escapeHtml(item.title)}">×</button></div>
+  </article>`).join('') : `<p class="empty-state">${completedView ? 'Completed items will appear here.' : 'Nothing on your list yet. Add a reminder or a to-do above.'}</p>`;
+  updateNotificationStatus();
+}
+
+function updateNotificationStatus() {
+  const status = $('#notification-status');
+  const button = $('#enable-notifications');
+  const timingNote = ' A date without a time is checked at 9:00 AM.';
+  if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+    status.textContent = `This browser cannot show notifications. Your items will still be saved in Daymark.${timingNote}`;
+    button.hidden = true;
+  } else if (Notification.permission === 'granted') {
+    status.textContent = `Alerts can appear while Daymark is open. They use generic text to keep your reminder details private; closed-app scheduling is not set up yet.${timingNote}`;
+    button.hidden = true;
+  } else if (Notification.permission === 'denied') {
+    status.textContent = `Alerts are blocked in browser settings. Your items remain saved and visible here when Daymark is open.${timingNote}`;
+    button.hidden = true;
+  } else {
+    status.textContent = `This version checks reminders while Daymark is open. It does not schedule alerts while the app is closed or in the background.${timingNote}`;
+    button.hidden = false;
+  }
+}
+
+async function deliverDueReminders() {
+  if (!state.cryptoKey || state.reminderDeliveryInProgress) return;
+  state.reminderDeliveryInProgress = true;
+  try {
+    const due = state.reminders.filter((item) => item.kind === 'reminder' && !item.completedAt && !item.notifiedAt && item.dueDate && reminderDueAt(item) <= Date.now());
+    if (!due.length) return;
+    let notify = false;
+    if ('Notification' in window && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
+      try {
+        const registration = await navigator.serviceWorker.ready;
+        for (const item of due) await registration.showNotification('Daymark reminder', { body: 'You have something scheduled. Open Daymark to view it.', tag: `daymark-${item.id}`, icon: '/icon.svg', badge: '/icon.svg' });
+        notify = true;
+      } catch { /* In-app reminder remains available if the browser cannot display a notification. */ }
+    }
+    for (const item of due) {
+      item.notifiedAt = Date.now();
+      await put(STORE_REMINDERS, item);
+    }
+    state.reminders = state.reminders.map((item) => due.some((dueItem) => dueItem.id === item.id) ? { ...item, notifiedAt: Date.now() } : item);
+    if (!notify && !document.hidden) showToast(due.length === 1 ? 'A reminder is due.' : `${due.length} reminders are due.`);
+    renderReminders();
+  } finally {
+    state.reminderDeliveryInProgress = false;
+  }
+}
+
+async function addRememberItem(event) {
+  event.preventDefault();
+  const formElement = event.currentTarget;
+  const form = new FormData(formElement);
+  const title = String(form.get('title') || '').trim();
+  const kind = form.get('kind') === 'reminder' ? 'reminder' : 'task';
+  const dueDate = String(form.get('date') || '');
+  const dueTime = String(form.get('time') || '');
+  if (!title) return;
+  if (kind === 'reminder' && !dueDate) { showToast('Choose a date for this reminder.'); $('#remember-date').focus(); return; }
+  const item = { id: crypto.randomUUID(), title: title.slice(0, 100), note: String(form.get('note') || '').trim().slice(0, 300), kind, dueDate, dueTime, completedAt: null, notifiedAt: null, createdAt: Date.now() };
+  await put(STORE_REMINDERS, item);
+  formElement.reset();
+  await refresh();
+  showToast(kind === 'reminder' ? 'Reminder saved privately.' : 'To-do saved privately.');
+}
+
+async function toggleRememberItem(id) {
+  const item = state.reminders.find((reminder) => reminder.id === id);
+  if (!item) return;
+  item.completedAt = item.completedAt ? null : Date.now();
+  if (!item.completedAt) item.notifiedAt = null;
+  await put(STORE_REMINDERS, item);
+  await refresh();
+}
+
+async function convertRememberItem(id) {
+  const item = state.reminders.find((reminder) => reminder.id === id);
+  if (!item) return;
+  if (item.kind === 'task' && !item.dueDate) { showToast('Add a date before turning this into a reminder.'); return; }
+  item.kind = item.kind === 'reminder' ? 'task' : 'reminder';
+  item.notifiedAt = null;
+  await put(STORE_REMINDERS, item);
+  await refresh();
+  showToast(item.kind === 'reminder' ? 'Reminder enabled.' : 'Changed to a to-do.');
+  if (item.kind === 'reminder') await deliverDueReminders();
+}
+
+async function deleteRememberItem(id) {
+  const item = state.reminders.find((reminder) => reminder.id === id);
+  if (!item || !window.confirm(`Delete “${item.title}”?`)) return;
+  await deleteRecord(STORE_REMINDERS, id);
+  await refresh();
+  showToast('Item deleted.');
+}
+
 async function refresh() {
-  const [expenses, entries, savedSettings] = await Promise.all([allFrom(STORE_EXPENSES), allFrom(STORE_HABITS), getAllSettings()]);
+  const [expenses, entries, savedSettings, reminders] = await Promise.all([allFrom(STORE_EXPENSES), allFrom(STORE_HABITS), getAllSettings(), allFrom(STORE_REMINDERS)]);
   state.expenses = expenses;
+  state.reminders = reminders;
   state.settings = { currency: 'EUR', ...savedSettings };
   let saveHabits = false;
   if (!Array.isArray(state.settings.habits) || !state.settings.habits.length) {
@@ -411,6 +540,7 @@ async function refresh() {
   renderHeader();
   renderHabitSummary();
   renderExpenses();
+  renderReminders();
   if ($('#history-view').classList.contains('active')) renderHistory();
 }
 
@@ -508,7 +638,7 @@ function renderHistoryTabs() {
 
 async function exportBackup() {
   const metadata = await getVaultMetadata();
-  const backup = { format: 'daymark-backup', version: 1, exportedAt: new Date().toISOString(), expenses: state.expenses, habitEntries: state.entries, settings: state.settings };
+  const backup = { format: 'daymark-backup', version: 1, exportedAt: new Date().toISOString(), expenses: state.expenses, habitEntries: state.entries, reminders: state.reminders, settings: state.settings };
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const cipherText = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode('daymark-backup-v1') }, state.cryptoKey, encoder.encode(JSON.stringify(backup)));
   const encryptedBackup = { format: 'daymark-encrypted-backup', version: 1, salt: metadata.salt, iterations: metadata.iterations, iv: toBase64(iv), cipherText: toBase64(cipherText) };
@@ -534,14 +664,15 @@ async function restoreBackup(file) {
   } else if (parsed.format === 'daymark-backup' && parsed.version === 1) {
     if (!window.confirm('This is an unencrypted legacy backup. Its contents may be visible to anyone who can open the file. Restore it anyway?')) return;
   }
-  if (parsed.format !== 'daymark-backup' || parsed.version !== 1 || !Array.isArray(parsed.expenses) || !Array.isArray(parsed.habitEntries) || typeof parsed.settings !== 'object') throw new Error('This file does not look like a Daymark backup.');
+  if (parsed.format !== 'daymark-backup' || parsed.version !== 1 || !Array.isArray(parsed.expenses) || !Array.isArray(parsed.habitEntries) || !Array.isArray(parsed.reminders || []) || !parsed.settings || typeof parsed.settings !== 'object') throw new Error('This file does not look like a Daymark backup.');
   if (!window.confirm('Restore this backup? It will replace the records currently saved in this browser.')) return;
   const records = {
     [STORE_EXPENSES]: await Promise.all(parsed.expenses.map((record) => encryptRecord(STORE_EXPENSES, record))),
     [STORE_HABITS]: await Promise.all(parsed.habitEntries.map((record) => encryptRecord(STORE_HABITS, record))),
+    [STORE_REMINDERS]: await Promise.all((parsed.reminders || []).map((record) => encryptRecord(STORE_REMINDERS, record))),
     [STORE_SETTINGS]: await Promise.all(Object.entries(parsed.settings).map(([key, value]) => encryptRecord(STORE_SETTINGS, { key, value })))
   };
-  await rawPutMany([STORE_EXPENSES, STORE_HABITS, STORE_SETTINGS], records, [STORE_EXPENSES, STORE_HABITS, STORE_SETTINGS]);
+  await rawPutMany([STORE_EXPENSES, STORE_HABITS, STORE_SETTINGS, STORE_REMINDERS], records, [STORE_EXPENSES, STORE_HABITS, STORE_SETTINGS, STORE_REMINDERS]);
   await refresh();
   showToast('Backup restored.');
 }
@@ -568,6 +699,24 @@ function bindEvents() {
   $('#habit-management-list').addEventListener('click', (event) => { const button = event.target.closest('[data-delete-habit]'); if (button) removeHabit(button.dataset.deleteHabit).catch(() => showToast('Could not remove this habit.')); });
   $('#export-data').addEventListener('click', exportBackup);
   $('#import-file').addEventListener('change', async (event) => { const file = event.target.files?.[0]; if (!file) return; try { await restoreBackup(file); } catch (error) { showToast(error.message || 'Could not read this backup.'); } finally { event.target.value = ''; } });
+  $('#remember-form').addEventListener('submit', (event) => addRememberItem(event).catch(() => showToast('Could not save this item.')));
+  $('#remember-filter').addEventListener('click', () => { state.reminderFilter = state.reminderFilter === 'open' ? 'completed' : 'open'; renderReminders(); });
+  $('#remember-list').addEventListener('click', (event) => {
+    const complete = event.target.closest('[data-complete-reminder]');
+    const convert = event.target.closest('[data-convert-reminder]');
+    const remove = event.target.closest('[data-delete-reminder]');
+    if (complete) toggleRememberItem(complete.dataset.completeReminder).catch(() => showToast('Could not update this item.'));
+    else if (convert) convertRememberItem(convert.dataset.convertReminder).catch(() => showToast('Could not change this item.'));
+    else if (remove) deleteRememberItem(remove.dataset.deleteReminder).catch(() => showToast('Could not delete this item.'));
+  });
+  $('#enable-notifications').addEventListener('click', async () => {
+    if (!('Notification' in window)) { updateNotificationStatus(); return; }
+    try {
+      const permission = await Notification.requestPermission();
+      updateNotificationStatus();
+      if (permission === 'granted') { await navigator.serviceWorker.ready; await deliverDueReminders(); showToast('Notifications enabled.'); }
+    } catch { showToast('Could not enable notifications in this browser.'); }
+  });
   $('#history-content').addEventListener('click', async (event) => { const button = event.target.closest('.delete-entry'); if (!button) return; if (!window.confirm('Delete this record? This cannot be undone.')) return; const store = button.dataset.store === 'expense' ? STORE_EXPENSES : STORE_HABITS; await deleteRecord(store, button.dataset.id); await refresh(); showToast('Record deleted.'); });
   $('#habit-dialog').addEventListener('click', (event) => { if (event.target === $('#habit-dialog')) $('#habit-dialog').close(); });
 }
@@ -579,6 +728,7 @@ async function init() {
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('/sw.js').catch(() => {});
   const metadata = await getVaultMetadata();
   setLockScreen(!metadata);
+  state.reminderInterval = setInterval(() => deliverDueReminders().catch(() => {}), 15_000);
   setTimeout(() => $('#lock-password').focus(), 50);
 }
 
