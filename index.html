@@ -16,7 +16,27 @@
     <title>Daymark</title>
   </head>
   <body>
-    <div class="app-shell">
+    <main id="lock-screen" class="lock-screen" aria-labelledby="lock-title">
+      <section class="lock-card">
+        <div class="brand lock-brand"><span class="brand-mark" aria-hidden="true"><span></span></span><span>daymark</span></div>
+        <p class="eyebrow" id="lock-eyebrow">PRIVATE ON THIS DEVICE</p>
+        <h1 id="lock-title">Unlock Daymark</h1>
+        <p class="lock-copy" id="lock-copy">Enter your passphrase to open your private records.</p>
+        <form id="lock-form" class="lock-form">
+          <label for="lock-password" class="field-label" id="lock-password-label">Passphrase</label>
+          <input id="lock-password" type="password" minlength="12" maxlength="256" autocomplete="current-password" autocapitalize="none" spellcheck="false" required />
+          <div id="lock-confirm-wrap" hidden>
+            <label for="lock-confirm" class="field-label">Confirm passphrase</label>
+            <input id="lock-confirm" type="password" minlength="12" maxlength="256" autocomplete="new-password" autocapitalize="none" spellcheck="false" />
+          </div>
+          <p id="lock-warning" class="lock-warning" hidden>Use at least 12 characters. This encrypts existing records too. If you forget the passphrase, the records cannot be recovered. After setup, download an encrypted backup and keep the passphrase somewhere safe.</p>
+          <p id="lock-error" class="lock-error" role="alert" hidden></p>
+          <button class="primary-button" id="lock-submit" type="submit">Unlock</button>
+        </form>
+        <p class="lock-footnote">Daymark locks when closed, sent to the background, or idle for one minute. Records are encrypted on this device and are not sent to the hosting service.</p>
+      </section>
+    </main>
+    <div class="app-shell" hidden>
       <header class="topbar">
         <a class="brand" href="#today" aria-label="Daymark home">
           <span class="brand-mark" aria-hidden="true"><span></span></span>
@@ -148,11 +168,11 @@
               </form>
             </div>
             <div class="setting-block backup-block">
-              <div><h2>Private data & backups</h2><p>Your records are stored in this browser on this device. Export a backup before changing or clearing browser data.</p></div>
+              <div><h2>Private data & backups</h2><p>Your records are encrypted on this device. Export an encrypted backup before changing or clearing browser data.</p></div>
               <div class="backup-actions"><button class="secondary-button" id="export-data">Download backup</button><label class="secondary-button file-button" for="import-file">Restore backup</label><input id="import-file" type="file" accept="application/json,.json" /></div>
-              <p class="fine-print">A backup file contains your habit check-ins and expenses. Keep it somewhere private.</p>
+              <p class="fine-print">Backups are encrypted with your Daymark passphrase. You need that passphrase to restore them.</p>
             </div>
-            <div class="setting-block about-block"><span class="privacy-lock" aria-hidden="true">◈</span><div><h2>Private by design</h2><p>This version has no account, analytics, or AI connection. Your entries stay on this device unless you export a backup.</p></div></div>
+            <div class="setting-block about-block"><span class="privacy-lock" aria-hidden="true">◈</span><div><h2>Private by design</h2><p>No account, analytics, or AI connection. Records are encrypted locally and a passphrase is needed to open the app.</p></div></div>
           </section>
         </section>
       </main>

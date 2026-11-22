@@ -1,10 +1,15 @@
 const DB_NAME = 'daymark-private-v1';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_EXPENSES = 'expenses';
 const STORE_HABITS = 'habitEntries';
 const STORE_SETTINGS = 'settings';
+const STORE_SECURITY = 'security';
+const KDF_ITERATIONS = 600000;
+const VAULT_CHECK = 'daymark-private-vault-v1';
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
 
-const state = { db: null, entries: [], expenses: [], settings: { habits: [], activeHabitId: '', currency: 'EUR' }, selectedHabitKind: 'urge', historyMode: 'expenses', toastTimer: null };
+const state = { db: null, cryptoKey: null, entries: [], expenses: [], settings: { habits: [], activeHabitId: '', currency: 'EUR' }, selectedHabitKind: 'urge', historyMode: 'expenses', toastTimer: null, lockTimer: null };
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 
@@ -31,18 +36,17 @@ function openDatabase() {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
     request.onupgradeneeded = () => {
       const db = request.result;
-      const expenses = db.createObjectStore(STORE_EXPENSES, { keyPath: 'id' });
-      expenses.createIndex('date', 'date');
-      const habits = db.createObjectStore(STORE_HABITS, { keyPath: 'id' });
-      habits.createIndex('date', 'date');
-      db.createObjectStore(STORE_SETTINGS, { keyPath: 'key' });
+      if (!db.objectStoreNames.contains(STORE_EXPENSES)) { const expenses = db.createObjectStore(STORE_EXPENSES, { keyPath: 'id' }); expenses.createIndex('date', 'date'); }
+      if (!db.objectStoreNames.contains(STORE_HABITS)) { const habits = db.createObjectStore(STORE_HABITS, { keyPath: 'id' }); habits.createIndex('date', 'date'); }
+      if (!db.objectStoreNames.contains(STORE_SETTINGS)) db.createObjectStore(STORE_SETTINGS, { keyPath: 'key' });
+      if (!db.objectStoreNames.contains(STORE_SECURITY)) db.createObjectStore(STORE_SECURITY, { keyPath: 'key' });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error || new Error('Could not open local storage.'));
   });
 }
 
-function allFrom(storeName) {
+function rawAllFrom(storeName) {
   return new Promise((resolve, reject) => {
     const request = state.db.transaction(storeName, 'readonly').objectStore(storeName).getAll();
     request.onsuccess = () => resolve(request.result || []);
@@ -50,24 +54,178 @@ function allFrom(storeName) {
   });
 }
 
-function getAllSettings() {
+function rawGet(storeName, key) {
   return new Promise((resolve, reject) => {
-    const request = state.db.transaction(STORE_SETTINGS, 'readonly').objectStore(STORE_SETTINGS).getAll();
-    request.onsuccess = () => resolve(Object.fromEntries((request.result || []).map(({ key, value }) => [key, value])));
+    const request = state.db.transaction(storeName, 'readonly').objectStore(storeName).get(key);
+    request.onsuccess = () => resolve(request.result || null);
     request.onerror = () => reject(request.error);
   });
 }
 
+function toBase64(bytes) {
+  const input = new Uint8Array(bytes);
+  let binary = '';
+  for (let offset = 0; offset < input.length; offset += 0x8000) binary += String.fromCharCode(...input.subarray(offset, offset + 0x8000));
+  return btoa(binary);
+}
+function fromBase64(value) { return Uint8Array.from(atob(value), (char) => char.charCodeAt(0)); }
+
+async function deriveVaultKey(passphrase, salt, iterations = KDF_ITERATIONS) {
+  const material = await crypto.subtle.importKey('raw', encoder.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations, hash: 'SHA-256' }, material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+
+async function encryptRecord(storeName, record, key = state.cryptoKey) {
+  if (!key) throw new Error('Unlock Daymark before saving.');
+  const identifier = storeName === STORE_SETTINGS ? record.key : record.id;
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const cipherText = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(`${storeName}:${identifier}`) }, key, encoder.encode(JSON.stringify(record)));
+  return storeName === STORE_SETTINGS
+    ? { key: identifier, encrypted: true, iv: toBase64(iv), cipherText: toBase64(cipherText) }
+    : { id: identifier, encrypted: true, iv: toBase64(iv), cipherText: toBase64(cipherText) };
+}
+
+async function decryptRecord(storeName, record, key = state.cryptoKey) {
+  if (!record?.encrypted) return record;
+  if (!key) throw new Error('Unlock Daymark to read encrypted records.');
+  const identifier = storeName === STORE_SETTINGS ? record.key : record.id;
+  const plainText = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromBase64(record.iv), additionalData: encoder.encode(`${storeName}:${identifier}`) }, key, fromBase64(record.cipherText));
+  return JSON.parse(decoder.decode(plainText));
+}
+
+function rawPutMany(storeNames, recordsByStore, clearStores = []) {
+  return new Promise((resolve, reject) => {
+    const tx = state.db.transaction(storeNames, 'readwrite');
+    clearStores.forEach((name) => tx.objectStore(name).clear());
+    Object.entries(recordsByStore).forEach(([name, records]) => records.forEach((record) => tx.objectStore(name).put(record)));
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error || new Error('Could not update encrypted storage.'));
+    tx.onabort = () => reject(tx.error || new Error('Storage update was cancelled.'));
+  });
+}
+
+async function allFrom(storeName) {
+  return Promise.all((await rawAllFrom(storeName)).map((record) => decryptRecord(storeName, record)));
+}
+
+async function getAllSettings() {
+  const records = await rawAllFrom(STORE_SETTINGS);
+  const decoded = await Promise.all(records.map((record) => decryptRecord(STORE_SETTINGS, record)));
+  return Object.fromEntries(decoded.map(({ key, value }) => [key, value]));
+}
+
 function put(storeName, value) {
   return new Promise((resolve, reject) => {
-    const tx = state.db.transaction(storeName, 'readwrite');
-    tx.objectStore(storeName).put(value);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
+    encryptRecord(storeName, value).then((encrypted) => {
+      const tx = state.db.transaction(storeName, 'readwrite');
+      tx.objectStore(storeName).put(encrypted);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    }).catch(reject);
   });
 }
 
 function saveSetting(key, value) { return put(STORE_SETTINGS, { key, value }); }
+
+function getVaultMetadata() { return rawGet(STORE_SECURITY, 'vault'); }
+
+function setLockScreen(setup) {
+  $('#lock-screen').hidden = false;
+  $('.app-shell').hidden = true;
+  $('#lock-confirm-wrap').hidden = !setup;
+  $('#lock-confirm').required = setup;
+  $('#lock-warning').hidden = !setup;
+  $('#lock-error').hidden = true;
+  $('#lock-password').value = '';
+  $('#lock-confirm').value = '';
+  $('#lock-title').textContent = setup ? 'Create your private vault' : 'Unlock Daymark';
+  $('#lock-copy').textContent = setup
+    ? 'Choose a passphrase to encrypt your records on this device. This also protects records already saved here.'
+    : 'Enter your passphrase to decrypt and open your private records.';
+  $('#lock-submit').textContent = setup ? 'Create encrypted vault' : 'Unlock';
+  $('#lock-password').autocomplete = setup ? 'new-password' : 'current-password';
+}
+
+async function createVault(passphrase) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const key = await deriveVaultKey(passphrase, salt);
+  const verifyIv = crypto.getRandomValues(new Uint8Array(12));
+  const verifyCipherText = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: verifyIv }, key, encoder.encode(VAULT_CHECK));
+  const metadata = { key: 'vault', salt: toBase64(salt), iterations: KDF_ITERATIONS, verifyIv: toBase64(verifyIv), verifyCipherText: toBase64(verifyCipherText) };
+  const [expenses, habits, settings] = await Promise.all([rawAllFrom(STORE_EXPENSES), rawAllFrom(STORE_HABITS), rawAllFrom(STORE_SETTINGS)]);
+  const encrypted = {
+    [STORE_EXPENSES]: await Promise.all(expenses.map((record) => encryptRecord(STORE_EXPENSES, record, key))),
+    [STORE_HABITS]: await Promise.all(habits.map((record) => encryptRecord(STORE_HABITS, record, key))),
+    [STORE_SETTINGS]: await Promise.all(settings.map((record) => encryptRecord(STORE_SETTINGS, record, key))),
+    [STORE_SECURITY]: [metadata]
+  };
+  await rawPutMany([STORE_EXPENSES, STORE_HABITS, STORE_SETTINGS, STORE_SECURITY], encrypted, [STORE_EXPENSES, STORE_HABITS, STORE_SETTINGS]);
+  state.cryptoKey = key;
+}
+
+async function unlockVault(passphrase, metadata) {
+  const key = await deriveVaultKey(passphrase, fromBase64(metadata.salt), metadata.iterations);
+  const verified = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromBase64(metadata.verifyIv) }, key, fromBase64(metadata.verifyCipherText));
+  if (decoder.decode(verified) !== VAULT_CHECK) throw new Error('Incorrect passphrase.');
+  state.cryptoKey = key;
+  return key;
+}
+
+async function handleLockSubmit(event) {
+  event.preventDefault();
+  const submit = $('#lock-submit');
+  const passphrase = $('#lock-password').value;
+  const error = $('#lock-error');
+  error.hidden = true;
+  submit.disabled = true;
+  let setup = false;
+  let keyAccepted = false;
+  try {
+    const metadata = await getVaultMetadata();
+    setup = !metadata;
+    if (setup) {
+      if (passphrase.length < 12) throw new Error('Use a passphrase with at least 12 characters.');
+      if (passphrase !== $('#lock-confirm').value) throw new Error('The passphrases do not match.');
+      await createVault(passphrase);
+      keyAccepted = true;
+    } else {
+      await unlockVault(passphrase, metadata);
+      keyAccepted = true;
+    }
+    $('#lock-screen').hidden = true;
+    $('.app-shell').hidden = false;
+    $('#lock-password').value = '';
+    $('#lock-confirm').value = '';
+    await refresh();
+    resetLockTimer();
+  } catch (reason) {
+    state.cryptoKey = null;
+    const metadata = await getVaultMetadata().catch(() => null);
+    setLockScreen(!metadata);
+    error.textContent = keyAccepted ? 'The vault unlocked, but its records could not be read. Use a backup or contact support before trying again.' : setup ? (reason.message || 'Could not create the encrypted vault.') : 'That passphrase did not unlock Daymark.';
+    error.hidden = false;
+  } finally {
+    submit.disabled = false;
+  }
+}
+
+function resetLockTimer() {
+  if (!state.cryptoKey) return;
+  clearTimeout(state.lockTimer);
+  state.lockTimer = setTimeout(lockApp, 60_000);
+}
+
+function lockApp() {
+  if (!state.cryptoKey) return;
+  clearTimeout(state.lockTimer);
+  if ($('#habit-dialog').open) $('#habit-dialog').close();
+  $('#toast').classList.remove('show');
+  state.cryptoKey = null;
+  state.entries = [];
+  state.expenses = [];
+  state.settings = { habits: [], activeHabitId: '', currency: 'EUR' };
+  setLockScreen(false);
+}
 
 function deleteRecord(storeName, id) {
   return new Promise((resolve, reject) => {
@@ -349,31 +507,50 @@ function renderHistoryTabs() {
 }
 
 async function exportBackup() {
+  const metadata = await getVaultMetadata();
   const backup = { format: 'daymark-backup', version: 1, exportedAt: new Date().toISOString(), expenses: state.expenses, habitEntries: state.entries, settings: state.settings };
-  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const cipherText = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode('daymark-backup-v1') }, state.cryptoKey, encoder.encode(JSON.stringify(backup)));
+  const encryptedBackup = { format: 'daymark-encrypted-backup', version: 1, salt: metadata.salt, iterations: metadata.iterations, iv: toBase64(iv), cipherText: toBase64(cipherText) };
+  const blob = new Blob([JSON.stringify(encryptedBackup, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url; link.download = `daymark-backup-${localDateKey()}.json`; link.click();
   URL.revokeObjectURL(url);
-  showToast('Backup downloaded. Keep it somewhere private.');
+  showToast('Encrypted backup downloaded. Keep your passphrase safe.');
 }
 
 async function restoreBackup(file) {
-  const parsed = JSON.parse(await file.text());
+  let parsed = JSON.parse(await file.text());
+  if (parsed.format === 'daymark-encrypted-backup' && parsed.version === 1) {
+    if (parsed.iterations !== KDF_ITERATIONS || typeof parsed.salt !== 'string' || typeof parsed.iv !== 'string' || typeof parsed.cipherText !== 'string') throw new Error('This encrypted backup has invalid security settings.');
+    const passphrase = window.prompt('Enter the passphrase used when this backup was created.');
+    if (!passphrase) return;
+    const key = await deriveVaultKey(passphrase, fromBase64(parsed.salt), parsed.iterations);
+    try {
+      const plainText = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromBase64(parsed.iv), additionalData: encoder.encode('daymark-backup-v1') }, key, fromBase64(parsed.cipherText));
+      parsed = JSON.parse(decoder.decode(plainText));
+    } catch { throw new Error('That passphrase did not unlock the backup.'); }
+  } else if (parsed.format === 'daymark-backup' && parsed.version === 1) {
+    if (!window.confirm('This is an unencrypted legacy backup. Its contents may be visible to anyone who can open the file. Restore it anyway?')) return;
+  }
   if (parsed.format !== 'daymark-backup' || parsed.version !== 1 || !Array.isArray(parsed.expenses) || !Array.isArray(parsed.habitEntries) || typeof parsed.settings !== 'object') throw new Error('This file does not look like a Daymark backup.');
   if (!window.confirm('Restore this backup? It will replace the records currently saved in this browser.')) return;
-  await new Promise((resolve, reject) => {
-    const tx = state.db.transaction([STORE_EXPENSES, STORE_HABITS, STORE_SETTINGS], 'readwrite');
-    const expenses = tx.objectStore(STORE_EXPENSES); expenses.clear(); parsed.expenses.forEach((record) => expenses.put(record));
-    const habits = tx.objectStore(STORE_HABITS); habits.clear(); parsed.habitEntries.forEach((record) => habits.put(record));
-    const settings = tx.objectStore(STORE_SETTINGS); settings.clear(); Object.entries(parsed.settings).forEach(([key, value]) => settings.put({ key, value }));
-    tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
-  });
+  const records = {
+    [STORE_EXPENSES]: await Promise.all(parsed.expenses.map((record) => encryptRecord(STORE_EXPENSES, record))),
+    [STORE_HABITS]: await Promise.all(parsed.habitEntries.map((record) => encryptRecord(STORE_HABITS, record))),
+    [STORE_SETTINGS]: await Promise.all(Object.entries(parsed.settings).map(([key, value]) => encryptRecord(STORE_SETTINGS, { key, value })))
+  };
+  await rawPutMany([STORE_EXPENSES, STORE_HABITS, STORE_SETTINGS], records, [STORE_EXPENSES, STORE_HABITS, STORE_SETTINGS]);
   await refresh();
   showToast('Backup restored.');
 }
 
 function bindEvents() {
+  $('#lock-form').addEventListener('submit', (event) => handleLockSubmit(event));
+  ['pointerdown', 'keydown', 'touchstart'].forEach((eventName) => document.addEventListener(eventName, resetLockTimer, { capture: true, passive: true }));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) lockApp(); else resetLockTimer(); });
+  window.addEventListener('pagehide', lockApp);
   $$('.nav-item').forEach((button) => button.addEventListener('click', () => setView(button.dataset.view)));
   $$('[data-go]').forEach((button) => button.addEventListener('click', () => setView(button.dataset.go)));
   $('#habit-card').addEventListener('click', async (event) => {
@@ -396,11 +573,13 @@ function bindEvents() {
 }
 
 async function init() {
-  if (!('indexedDB' in window)) { document.body.innerHTML = '<main style="max-width:34rem;margin:10vh auto;padding:2rem;font:16px sans-serif"><h1>Daymark needs local browser storage</h1><p>Please open this app in a current version of Safari, Chrome, or Edge.</p></main>'; return; }
+  if (!('indexedDB' in window) || !window.crypto?.subtle) { document.body.innerHTML = '<main style="max-width:34rem;margin:10vh auto;padding:2rem;font:16px sans-serif"><h1>Daymark needs secure local storage</h1><p>Please open this app over HTTPS in a current version of Safari, Chrome, or Edge.</p></main>'; return; }
   state.db = await openDatabase();
   bindEvents();
-  await refresh();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  const metadata = await getVaultMetadata();
+  setLockScreen(!metadata);
+  setTimeout(() => $('#lock-password').focus(), 50);
 }
 
 init().catch((error) => { console.error(error); document.body.innerHTML = '<main style="max-width:34rem;margin:10vh auto;padding:2rem;font:16px sans-serif"><h1>Could not open Daymark</h1><p>Your browser could not open its local database. Please reload the page.</p></main>'; });
