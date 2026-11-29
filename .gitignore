@@ -1,5 +1,4 @@
 node_modules/
-cloudflare-upload/
 .env
 .env.*
 daymark-backup-*.json
