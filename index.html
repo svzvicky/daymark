@@ -16,13 +16,26 @@
     <title>Daymark</title>
   </head>
   <body>
-    <main id="lock-screen" class="lock-screen" aria-labelledby="lock-title">
+    <main id="lock-screen" class="lock-screen" aria-label="Daymark welcome and vault lock" hidden>
       <section class="lock-card">
         <div class="brand lock-brand"><span class="brand-mark" aria-hidden="true"><span></span></span><span>daymark</span></div>
+        <div id="first-run-welcome" class="first-run-welcome" hidden>
+          <p class="eyebrow">A PRIVATE SPACE FOR YOUR DAY</p>
+          <h1 id="first-run-title">Keep the important things in reach.</h1>
+          <p class="lock-copy">Daymark brings a few useful parts of everyday life together, without turning them into another busy system.</p>
+          <ul class="project-highlights">
+            <li><span aria-hidden="true">✳</span><div><strong>Build or change habits</strong><small>Track daily routines or log urge-based check-ins.</small></div></li>
+            <li><span aria-hidden="true">€</span><div><strong>Keep an eye on spending</strong><small>Record expenses and see how your week is going.</small></div></li>
+            <li><span aria-hidden="true">◷</span><div><strong>Remember what matters</strong><small>Save reminders and to-dos with dates and notes.</small></div></li>
+          </ul>
+          <div class="welcome-privacy"><span class="privacy-lock" aria-hidden="true">◈</span><p><strong>Your records stay on this device.</strong> Daymark encrypts them with your passphrase. There is no account, tracking, or AI connection.</p></div>
+          <button class="primary-button welcome-create-button" id="begin-vault-setup" type="button">Create my private vault</button>
+          <p class="welcome-footnote">You’ll need to remember your passphrase. It cannot be recovered if you forget it.</p>
+        </div>
         <p class="eyebrow" id="lock-eyebrow">PRIVATE ON THIS DEVICE</p>
         <h1 id="lock-title">Unlock Daymark</h1>
         <p class="lock-copy" id="lock-copy">Enter your passphrase to open your private records.</p>
-        <form id="lock-form" class="lock-form">
+        <form id="lock-form" class="lock-form" hidden>
           <label for="lock-password" class="field-label" id="lock-password-label">Passphrase</label>
           <input id="lock-password" type="password" minlength="12" maxlength="256" autocomplete="current-password" autocapitalize="none" spellcheck="false" required />
           <div id="lock-confirm-wrap" hidden>
@@ -31,9 +44,10 @@
           </div>
           <p id="lock-warning" class="lock-warning" hidden>Use at least 12 characters. This encrypts existing records too. If you forget the passphrase, the records cannot be recovered. After setup, download an encrypted backup and keep the passphrase somewhere safe.</p>
           <p id="lock-error" class="lock-error" role="alert" hidden></p>
+          <button class="text-button setup-back-button" id="back-to-welcome" type="button">← Back to overview</button>
           <button class="primary-button" id="lock-submit" type="submit">Unlock</button>
         </form>
-        <p class="lock-footnote">Daymark locks when closed, sent to the background, or idle for one minute. Records are encrypted on this device and are not sent to the hosting service.</p>
+        <p class="lock-footnote" id="lock-footnote">Daymark locks when closed, sent to the background, or idle for one minute. Records are encrypted on this device and are not sent to the hosting service.</p>
       </section>
     </main>
     <div class="app-shell" hidden>
@@ -61,7 +75,7 @@
               <div class="card-heading">
                 <div class="section-icon habit-icon" aria-hidden="true">✳</div>
                 <div>
-                  <p class="eyebrow">YOUR FOCUS</p>
+                  <p class="eyebrow">HABITS</p>
                   <h2 id="habit-heading">Private habit</h2>
                 </div>
                 <button class="icon-button quiet" data-go="settings" aria-label="Edit habit settings" title="Edit habit settings">
@@ -83,93 +97,90 @@
               <div class="recent-entry" id="habit-recent"><span class="tiny-dot"></span><span>No check-ins yet. Start whenever you’re ready.</span></div>
             </section>
 
+            <section class="card today-summary-card task-summary-card" aria-labelledby="today-tasks-heading">
+              <div class="card-heading compact-heading"><div><p class="eyebrow">NEXT STEPS</p><h2 id="today-tasks-heading">Things to do</h2></div><button class="text-button" data-go="remember">All to-dos <span aria-hidden="true">→</span></button></div>
+              <div id="today-todos" class="today-summary-list"></div>
+            </section>
+
+            <section class="card today-summary-card spending-summary-card" aria-labelledby="today-spending-heading">
+              <div class="card-heading compact-heading"><div><p class="eyebrow">DAILY SPENDING</p><h2 id="today-spending-heading">Total spent today</h2></div><div class="section-icon expense-icon" aria-hidden="true">€</div></div>
+              <strong class="today-spending-total" id="overview-today-total">€0.00</strong>
+              <button class="text-button" data-go="expenses">Open expenses <span aria-hidden="true">→</span></button>
+            </section>
+          </div>
+          <div class="calendar-section-heading">
+            <div><p class="eyebrow">YOUR MONTH</p><h2>Calendar</h2><p>Select a date to see what’s planned or recorded.</p></div>
+          </div>
+          <section class="card calendar-card" aria-label="Monthly calendar">
+            <div class="calendar-toolbar">
+              <div class="calendar-month-controls"><button class="secondary-button calendar-arrow" id="calendar-previous" type="button" aria-label="Previous month">‹</button><h2 id="calendar-month-label"></h2><button class="secondary-button calendar-arrow" id="calendar-next" type="button" aria-label="Next month">›</button></div>
+              <button class="text-button" id="calendar-today" type="button">Today</button>
+            </div>
+            <div class="calendar-weekdays" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+            <div id="calendar-grid" class="calendar-grid" role="grid" aria-label="Days in selected month"></div>
+            <div class="calendar-legend" aria-label="Calendar markers"><span><i class="legend-dot todo-dot"></i>To-do</span><span><i class="legend-dot habit-dot"></i>Habit</span><span><i class="legend-dot expense-dot"></i>Expense</span><span><i class="legend-dot important-dot"></i>Important day</span></div>
+          </section>
+          <section class="card calendar-day-card" aria-labelledby="calendar-day-title">
+            <div class="card-heading compact-heading"><div><p class="eyebrow">SELECTED DAY</p><h2 id="calendar-day-title"></h2></div></div>
+            <div id="calendar-day-details" class="calendar-day-details"></div>
+          </section>
+        </section>
+
+        <section class="view" id="expenses-view" aria-labelledby="expenses-title" hidden>
+          <div class="page-heading">
+            <p class="eyebrow">DAILY SPENDING</p>
+            <h1 id="expenses-title">Expenses</h1>
+            <p class="subheading">Record purchases and see where the week is going.</p>
+          </div>
+          <div class="dashboard-grid expenses-grid">
             <section class="card expense-card" aria-labelledby="expense-heading">
-              <div class="card-heading">
-                <div class="section-icon expense-icon" aria-hidden="true">€</div>
-                <div>
-                  <p class="eyebrow">DAILY SPENDING</p>
-                  <h2 id="expense-heading">Add an expense</h2>
-                </div>
-              </div>
+              <div class="card-heading"><div class="section-icon expense-icon" aria-hidden="true">€</div><div><p class="eyebrow">CAPTURE A PURCHASE</p><h2 id="expense-heading">Add an expense</h2></div></div>
               <form id="expense-form" class="expense-form">
                 <label class="sr-only" for="expense-amount">Amount</label>
                 <div class="amount-wrap"><span id="currency-symbol">€</span><input id="expense-amount" name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00" required /></div>
-                <div class="form-row">
-                  <label class="field-label" for="expense-category">Category</label>
-                  <select id="expense-category" name="category">
-                    <option>Food & drink</option><option>Transport</option><option>Home</option><option>Health</option><option>Personal</option><option>Shopping</option><option>Other</option>
-                  </select>
-                </div>
-                <div class="form-row">
-                  <label class="field-label" for="expense-note">Note <span>optional</span></label>
-                  <input id="expense-note" name="note" type="text" maxlength="80" placeholder="What was it for?" autocomplete="off" />
-                </div>
+                <div class="form-row"><label class="field-label" for="expense-category">Category</label><select id="expense-category" name="category"><option>Food & drink</option><option>Transport</option><option>Home</option><option>Health</option><option>Personal</option><option>Shopping</option><option>Other</option></select></div>
+                <div class="form-row"><label class="field-label" for="expense-note">Note <span>optional</span></label><input id="expense-note" name="note" type="text" maxlength="80" placeholder="What was it for?" autocomplete="off" /></div>
                 <button class="primary-button" type="submit"><span>＋</span> Save expense</button>
               </form>
-              <div class="expense-totals">
-                <div><span>Today</span><strong id="today-total">€0.00</strong></div>
-                <div><span>This month</span><strong id="month-total">€0.00</strong></div>
-              </div>
+              <div class="expense-totals"><div><span>This month</span><strong id="month-total">€0.00</strong></div><div><span>This week</span><strong id="week-total">€0.00</strong></div></div>
             </section>
-
-            <section class="card week-card" aria-labelledby="week-heading">
-              <div class="card-heading compact-heading">
-                <div>
-                  <p class="eyebrow">YOUR WEEK</p>
-                  <h2 id="week-heading">Spending at a glance</h2>
-                </div>
-                <span class="week-total" id="week-total">€0.00</span>
-              </div>
-              <div class="chart" id="week-chart" role="img" aria-label="Daily spending over the last seven days"></div>
-            </section>
-
-            <section class="card recent-expenses-card" aria-labelledby="recent-expenses-heading">
-              <div class="card-heading compact-heading">
-                <div>
-                  <p class="eyebrow">RECENT</p>
-                  <h2 id="recent-expenses-heading">Latest expenses</h2>
-                </div>
-                <button class="text-button" data-go="history">See all <span aria-hidden="true">→</span></button>
-              </div>
-              <div id="recent-expenses" class="expense-list"><p class="empty-state">Your saved expenses will show up here.</p></div>
-            </section>
+            <section class="card week-card" aria-labelledby="week-heading"><div class="card-heading compact-heading"><div><p class="eyebrow">YOUR WEEK</p><h2 id="week-heading">Spending at a glance</h2></div></div><div class="chart" id="week-chart" role="img" aria-label="Daily spending over the last seven days"></div></section>
+            <section class="card recent-expenses-card" aria-labelledby="recent-expenses-heading"><div class="card-heading compact-heading"><div><p class="eyebrow">RECENT</p><h2 id="recent-expenses-heading">Latest expenses</h2></div><button class="text-button" data-go="history">Full history <span aria-hidden="true">→</span></button></div><div id="recent-expenses" class="expense-list"><p class="empty-state">Your saved expenses will show up here.</p></div></section>
           </div>
         </section>
 
         <section class="view" id="remember-view" aria-labelledby="remember-title" hidden>
           <div class="page-heading">
-            <p class="eyebrow">KEEP IT IN MIND</p>
-            <h1 id="remember-title">Remember</h1>
-            <p class="subheading">Small reminders and to-dos, saved privately on this device.</p>
+            <p class="eyebrow">YOUR LIST</p>
+            <h1 id="remember-title">To-dos</h1>
+            <p class="subheading">Keep tasks together, with an optional reminder when you need a nudge.</p>
           </div>
           <section class="card remember-compose" aria-labelledby="remember-form-title">
             <div class="card-heading">
               <div class="section-icon remember-icon" aria-hidden="true">↗</div>
-              <div><p class="eyebrow">CAPTURE IT</p><h2 id="remember-form-title">Add something to remember</h2></div>
+              <div><p class="eyebrow">CAPTURE IT</p><h2 id="remember-form-title">Add a to-do</h2></div>
             </div>
             <form id="remember-form" class="remember-form">
               <label class="sr-only" for="remember-title-input">What do you need to remember?</label>
               <input id="remember-title-input" name="title" type="text" maxlength="100" placeholder="e.g. Call the dentist" autocomplete="off" required />
               <div class="remember-fields">
-                <label class="field-label" for="remember-kind">Type</label>
-                <select id="remember-kind" name="kind"><option value="reminder">Reminder</option><option value="task">To-do</option></select>
-                <label class="field-label" for="remember-date">Date</label>
-                <input id="remember-date" name="date" type="date" />
-                <label class="field-label" for="remember-time">Time <span>optional</span></label>
-                <input id="remember-time" name="time" type="time" />
+                <div class="remember-field"><label class="field-label" for="remember-date">Due date <span>optional</span></label><input id="remember-date" name="date" type="date" /></div>
+                <div class="remember-field"><label class="field-label" for="remember-time">Due time <span>optional</span></label><input id="remember-time" name="time" type="time" /></div>
               </div>
+              <label class="remind-toggle" for="remember-remind"><input id="remember-remind" name="remind" type="checkbox" /><span>Remind me about this to-do</span></label>
+              <label class="remind-toggle important-toggle" for="remember-important"><input id="remember-important" name="important" type="checkbox" /><span>Mark its date as important in Calendar</span></label>
               <label class="field-label" for="remember-note">Details <span>optional</span></label>
               <textarea id="remember-note" name="note" rows="2" maxlength="300" placeholder="Add a little context…"></textarea>
-              <button class="primary-button" type="submit"><span>＋</span> Add to Remember</button>
+              <button class="primary-button" type="submit"><span>＋</span> Add to-do</button>
             </form>
           </section>
           <section class="card remember-list-card" aria-labelledby="remember-list-title">
             <div class="card-heading compact-heading">
-              <div><p class="eyebrow">YOUR LIST</p><h2 id="remember-list-title">Open items</h2></div>
+              <div><p class="eyebrow">YOUR LIST</p><h2 id="remember-list-title">Open to-dos</h2></div>
               <button class="text-button" id="remember-filter" type="button" data-filter="open">Show completed</button>
             </div>
-            <p class="remember-notice" id="notification-status">This version checks reminders while Daymark is open. It does not schedule alerts while the app is closed or in the background. A date without a time is checked at 9:00 AM.</p>
-            <button class="secondary-button notification-button" id="enable-notifications" type="button">Allow alerts while open</button>
+            <p class="remember-notice" id="notification-status">To-dos with a reminder can alert while Daymark is open. A date without a time is checked at 9:00 AM.</p>
+            <button class="secondary-button notification-button" id="enable-notifications" type="button">Allow to-do alerts</button>
             <div id="remember-list" class="remember-list" aria-live="polite"></div>
           </section>
         </section>
@@ -217,7 +228,8 @@
 
       <nav class="bottom-nav" aria-label="Main navigation">
         <button class="nav-item selected" data-view="today" aria-current="page"><span class="nav-icon">⌂</span><span>Today</span></button>
-        <button class="nav-item" data-view="remember"><span class="nav-icon">◷</span><span>Remember</span></button>
+        <button class="nav-item" data-view="remember"><span class="nav-icon">◷</span><span>To-dos</span></button>
+        <button class="nav-item" data-view="expenses"><span class="nav-icon">€</span><span>Expenses</span></button>
         <button class="nav-item" data-view="history"><span class="nav-icon">▤</span><span>History</span></button>
         <button class="nav-item" data-view="settings"><span class="nav-icon">⚙</span><span>Settings</span></button>
       </nav>
@@ -236,6 +248,6 @@
       </form>
     </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script src="/app.js" defer></script>
+    <script type="module" src="/app.js"></script>
   </body>
 </html>

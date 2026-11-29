@@ -1,0 +1,74 @@
+.card-heading h2,.setting-block h2 {
+  font:700 17px Manrope,sans-serif;
+  letter-spacing:-.45px;
+  margin:0;
+}
+.form-row input,.form-row select,.setting-block input,.setting-block select,.modal textarea {
+  min-width:0;
+  flex:1;
+  border:1px solid #e9e9e2;
+  background:#fcfcf9;
+  border-radius:9px;
+  padding:9px 10px;
+  color:#3b453c;
+  font-size:12px;
+}
+.settings-card {
+  padding:0 25px;
+}
+.setting-block {
+  padding:22px 0;
+  border-bottom:1px solid #eeeee8;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:9px;
+}
+.setting-block:last-child {
+  border-bottom:0;
+}
+.setting-block>div:first-child p {
+  margin:5px 0 6px;
+  color:#858c83;
+  font-size:12px;
+  line-height:1.5;
+  max-width:560px;
+}
+.setting-block input,.setting-block select {
+  width:min(100%,440px);
+  flex:none;
+  font-size:12px;
+}
+.setting-block .secondary-button {
+  margin-top:3px;
+}
+.backup-actions {
+  display:flex;
+  gap:9px;
+  flex-wrap:wrap;
+}
+.file-button {
+  display:inline-flex;
+  align-items:center;
+  cursor:pointer;
+}
+.backup-actions input {
+  display:none;
+}
+.setting-block .fine-print {
+  font-size:10px;
+  color:#a0a59d;
+  margin:0;
+}
+.about-block {
+  display:flex;
+  flex-direction:row;
+  align-items:flex-start;
+  gap:13px;
+}
+.about-block h2 {
+  font-size:14px;
+}
+.about-block p {
+  max-width:unset!important;
+}

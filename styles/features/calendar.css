@@ -1,0 +1,54 @@
+.calendar-card,.calendar-day-card{width:100%;max-width:none;margin:0 0 15px}
+.calendar-section-heading{width:100%;max-width:none;margin:31px 0 13px;padding:0 3px}
+.calendar-section-heading .eyebrow{margin-bottom:5px}
+.calendar-section-heading h2{margin:0;font:700 22px Manrope,sans-serif;letter-spacing:-.6px}
+.calendar-section-heading p:last-child{margin:5px 0 0;color:var(--muted);font-size:12px}
+.calendar-toolbar,.calendar-month-controls{display:flex;align-items:center;gap:12px}
+.calendar-toolbar{justify-content:space-between;margin-bottom:18px}
+.calendar-month-controls h2{min-width:165px;margin:0;text-align:center;font:700 18px Manrope,sans-serif}
+.calendar-arrow{min-width:38px;min-height:38px;padding:0;font-size:23px;line-height:1}
+.calendar-weekdays,.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.calendar-weekdays{margin-bottom:7px;text-align:center;color:#899087;font-size:10px;font-weight:700}
+.calendar-day{position:relative;min-width:0;min-height:62px;border:1px solid transparent;border-radius:11px;background:#fafaf6;color:#435044;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;padding:8px 3px 5px}
+.calendar-day:hover{border-color:#bfd0c0;background:#f1f6ef}
+.calendar-day.outside-month{background:transparent;color:#b4bab2}
+.calendar-day.is-today .calendar-day-number{width:25px;height:25px;border-radius:50%;display:grid;place-items:center;background:#e6f0e8;color:var(--green-dark);font-weight:800}
+.calendar-day.selected{border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}
+.calendar-day.important-day{background:#fbf4dc;border-color:#eddfad;color:#735c19}
+.calendar-day.important-day.selected{border-color:#c69e31;box-shadow:inset 0 0 0 1px #c69e31}
+.calendar-day-number{min-height:21px;display:grid;place-items:center;font-size:12px;font-weight:600}
+.calendar-markers{height:6px;display:flex;align-items:center;justify-content:center;gap:3px}
+.calendar-markers i,.legend-dot,.calendar-record-icon{display:inline-block;width:6px;height:6px;border-radius:50%;background:#9aa49a}
+.todo-dot{background:#538b70}
+.habit-dot{background:#708cba}
+.expense-dot{background:#d88b6d}
+.important-dot{background:#c69e31}
+.calendar-important-mark{position:absolute;top:4px;right:5px;color:#b68e25;font-size:9px;line-height:1}
+.calendar-legend{display:flex;flex-wrap:wrap;gap:13px;margin-top:18px;padding-top:14px;border-top:1px solid var(--line);color:#727a71;font-size:10px}
+.calendar-legend span{display:flex;align-items:center;gap:6px}
+.calendar-legend .legend-dot{width:7px;height:7px}
+.calendar-day-card{min-height:150px}
+.calendar-day-card>.card-heading{margin-bottom:10px}
+.calendar-day-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:0 25px}
+.calendar-detail-group{min-width:0;padding:13px 0;border-top:1px solid #eeefe9}
+.calendar-detail-group h3{display:flex;justify-content:space-between;gap:10px;margin:0 0 5px;color:#71796f;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px}
+.calendar-detail-row{display:flex;align-items:center;gap:10px;padding:9px 0}
+.calendar-detail-row.completed .calendar-detail-copy>strong{text-decoration:line-through;color:#8e958c}
+.calendar-detail-copy{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
+.calendar-detail-copy strong{overflow-wrap:anywhere;color:#485148;font-size:12px}
+.calendar-detail-copy small,.calendar-detail-copy p{margin:0;color:#899087;font-size:10px;line-height:1.45}
+.calendar-detail-copy p{color:#70796f}
+.calendar-record-icon{width:8px;height:8px;margin:0 8px}
+.calendar-detail-amount{color:#4c654f;font-size:12px;white-space:nowrap}
+@media(max-width:520px){
+  .calendar-card,.calendar-day-card{padding:15px}
+  .calendar-weekdays,.calendar-grid{gap:3px}
+  .calendar-day{min-height:52px;border-radius:8px;padding:5px 1px 4px;gap:3px}
+  .calendar-day-number{font-size:11px}
+  .calendar-day.is-today .calendar-day-number{width:22px;height:22px}
+  .calendar-important-mark{top:2px;right:3px;font-size:7px}
+  .calendar-legend{gap:9px}
+  .calendar-day-details{grid-template-columns:1fr}
+  .calendar-month-controls{gap:6px}
+  .calendar-month-controls h2{min-width:135px;font-size:16px}
+}

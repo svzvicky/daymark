@@ -1,0 +1,55 @@
+.history-switch {
+  display:flex;
+  gap:7px;
+  margin-bottom:15px;
+}
+.history-tab {
+  border:1px solid #e5e7df;
+  background:#fbfbf7;
+  color:#727a70;
+  padding:10px 15px;
+  border-radius:99px;
+  font-size:12px;
+  font-weight:600;
+}
+.history-tab.selected {
+  background:var(--green);
+  border-color:var(--green);
+  color:#fff;
+}
+.history-card {
+  min-height:230px;
+}
+.history-day {
+  padding:5px 0 8px;
+}
+.history-day h3 {
+  margin:12px 0 7px;
+  font:700 11px 'DM Sans',sans-serif;
+  color:#92988f;
+  letter-spacing:.7px;
+  text-transform:uppercase;
+}
+.history-entry {
+  display:flex;
+  align-items:center;
+  gap:11px;
+  padding:12px 0;
+  border-top:1px solid #f0f0eb;
+}
+.history-entry .entry-main {
+  flex:1;
+}
+.history-entry strong {
+  font-size:12px;
+  color:#4c574d;
+}
+.history-entry p {
+  margin:3px 0 0;
+  font-size:11px;
+  color:#90968d;
+}
+.history-entry time {
+  font-size:10px;
+  color:#9ca198;
+}

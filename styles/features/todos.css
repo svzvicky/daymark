@@ -1,0 +1,32 @@
+.remember-compose,.remember-list-card{max-width:760px;margin:0 auto 15px}
+.remember-icon{background:#eef0e8;color:#78845f}
+.remember-form{display:flex;flex-direction:column;gap:11px;width:100%}
+.remember-form>input,.remember-field input,.remember-form textarea{width:100%;min-width:0;border:1px solid #e9e9e2;background:#fcfcf9;border-radius:9px;padding:11px;color:#3b453c;font-size:13px}
+.remember-form>input{font-size:15px}
+.remember-form textarea{resize:vertical;min-height:64px}
+.remember-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.remember-field{display:flex;min-width:0;flex-direction:column;gap:6px}
+.remind-toggle{display:flex;align-items:center;gap:9px;color:#526154;font-size:12px;font-weight:600}
+.remind-toggle input{width:17px;height:17px;margin:0;accent-color:var(--green)}
+.remember-form .primary-button{align-self:flex-start}
+.remember-form .primary-button span{margin-right:4px}
+.remember-list-card{min-height:180px}
+.remember-notice{margin:0;color:#858c83;font-size:11px;line-height:1.5}
+.notification-button{min-height:36px;padding:0 12px}
+.notification-button[hidden]{display:none}
+.remember-list{margin-top:9px}
+.remember-item{display:flex;align-items:center;gap:12px;padding:13px 0;border-top:1px solid #f0f0eb}
+.remember-check{width:25px;height:25px;flex:none;border:1px solid #ced9ce;border-radius:50%;background:#fff;color:var(--green);font-size:14px;font-weight:700}
+.remember-item.completed .remember-check{background:var(--green-pale);border-color:#b7cbb9}
+.remember-item-main{min-width:0;flex:1}
+.remember-item-heading{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.remember-item-heading strong{font-size:13px;color:#485148}
+.remember-kind{padding:4px 7px;border-radius:99px;background:#edf3ed;color:var(--green);font-size:9px;font-weight:700}
+.remember-kind.important{background:#fbf2d8;color:#85691c}
+.remember-due,.remember-note{margin:4px 0 0;color:#888f86;font-size:11px;line-height:1.4}
+.remember-due.overdue{color:#b65e49;font-weight:600}
+.remember-note{color:#747c73}
+.remember-item.completed .remember-item-heading strong{text-decoration:line-through;color:#8e958c}
+.remember-item-actions{display:flex;align-items:center}
+.remember-item-actions .icon-button{flex:none;width:28px}
+@media(max-width:520px){.remember-item{align-items:flex-start;gap:9px}.remember-item-heading{gap:6px}}

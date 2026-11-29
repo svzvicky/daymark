@@ -1,0 +1,163 @@
+.expense-icon {
+  background:#f9eae3;
+  color:#bd6c50;
+}
+.expense-form {
+  display:flex;
+  flex-direction:column;
+  gap:13px;
+}
+.amount-wrap {
+  height:53px;
+  border-bottom:1px solid #dfe4dc;
+  display:flex;
+  align-items:center;
+  gap:9px;
+  color:#7e8b7d;
+}
+.amount-wrap>span {
+  font:500 23px Manrope;
+}
+.amount-wrap input {
+  width:100%;
+  border:0;
+  background:transparent;
+  font:700 29px Manrope;
+  letter-spacing:-1px;
+  color:var(--ink);
+  outline:none;
+}
+.amount-wrap input::placeholder {
+  color:#c9cdc4;
+}
+.amount-wrap:focus-within {
+  border-color:var(--green);
+}
+.expense-form .primary-button {
+  margin-top:2px;
+}
+.expense-form .primary-button span {
+  font-size:16px;
+  vertical-align:-1px;
+  margin-right:4px;
+}
+.expense-totals {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  border-top:1px solid var(--line);
+  margin-top:16px;
+  padding-top:15px;
+}
+.expense-totals div {
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+}
+.expense-totals div+div {
+  padding-left:18px;
+  border-left:1px solid var(--line);
+}
+.expense-totals span {
+  font-size:10px;
+  color:#899087;
+}
+.expense-totals strong {
+  font:700 17px Manrope;
+  color:#334a38;
+}
+.week-card,.recent-expenses-card {
+  min-height:190px;
+}
+.week-total {
+  font:700 17px Manrope;
+  color:#364f3b;
+}
+.chart {
+  height:105px;
+  display:grid;
+  grid-template-columns:repeat(7,1fr);
+  align-items:end;
+  gap:12px;
+  padding:4px 7px 0;
+}
+.chart-day {
+  height:100%;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:flex-end;
+  gap:8px;
+}
+.chart-track {
+  height:72px;
+  width:100%;
+  max-width:30px;
+  display:flex;
+  align-items:flex-end;
+  justify-content:center;
+}
+.chart-bar {
+  width:100%;
+  min-height:4px;
+  border-radius:7px 7px 3px 3px;
+  background:#bad2bd;
+  transition:height .2s;
+}
+.chart-day.today .chart-bar {
+  background:var(--green);
+}
+.chart-day span {
+  font-size:9px;
+  color:#90968e;
+}
+.chart-day.today span {
+  font-weight:700;
+  color:var(--green);
+}
+.expense-list {
+  display:flex;
+  flex-direction:column;
+}
+.expense-row {
+  display:flex;
+  align-items:center;
+  gap:11px;
+  padding:10px 0;
+  border-top:1px solid #f0f0eb;
+}
+.expense-row:first-child {
+  border-top:0;
+  padding-top:0;
+}
+.expense-category-icon {
+  width:34px;
+  height:34px;
+  flex:none;
+  border-radius:11px;
+  background:#f4f1e9;
+  display:grid;
+  place-items:center;
+  color:#867b60;
+  font-size:14px;
+}
+.expense-desc {
+  min-width:0;
+  flex:1;
+}
+.expense-desc strong {
+  display:block;
+  font-size:12px;
+  font-weight:600;
+  color:#485148;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.expense-desc span {
+  font-size:10px;
+  color:#9a9f97;
+}
+.expense-value {
+  font:700 13px Manrope;
+  color:#3b4d3d;
+}

@@ -1,0 +1,60 @@
+@media(max-width:760px) {
+  .app-shell {
+    padding:0 17px 104px;
+  }
+  .topbar {
+    height:67px;
+  }
+  .welcome-row {
+    padding:31px 1px 20px;
+  }
+  .welcome-row h1 {
+    max-width:280px;
+  }
+  .dashboard-grid {
+    grid-template-columns:1fr;
+    gap:13px;
+  }
+  .card {
+    padding:19px;
+    border-radius:16px;
+  }
+  .week-card {
+    min-height:177px;
+  }
+  .chart {
+    gap:8px;
+  }
+  .page-heading {
+    padding:32px 2px 20px;
+  }
+  .settings-card {
+    padding:0 18px;
+  }
+  .setting-block {
+    padding:19px 0;
+  }
+  .history-card {
+    padding:17px;
+  }
+  .bottom-nav {
+    width:100%;
+    border-radius:16px 16px 0 0;
+  }
+  .day-orb {
+    width:53px;
+    height:53px;
+  }
+  .privacy-pill {
+    font-size:10px;
+    padding:7px 10px;
+  }
+
+}
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after {
+    scroll-behavior:auto!important;
+    transition:none!important;
+  }
+
+}

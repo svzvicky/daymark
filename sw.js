@@ -1,5 +1,5 @@
-const CACHE = 'daymark-shell-v6';
-const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.webmanifest', '/icon.svg'];
+const CACHE = 'daymark-shell-v13';
+const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/modules/expenses.js', '/modules/habits.js', '/modules/todos.js', '/modules/calendar.js', '/modules/today-overview.js', '/styles/tokens.css', '/styles/layout.css', '/styles/responsive.css', '/styles/features/expenses.css', '/styles/features/habits.css', '/styles/features/today.css', '/styles/features/todos.css', '/styles/features/calendar.css', '/styles/features/history.css', '/styles/features/settings.css', '/styles/features/security.css', '/manifest.webmanifest', '/icon.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)));

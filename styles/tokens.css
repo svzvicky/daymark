@@ -1,0 +1,17 @@
+:root {
+  font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  color:#202820;
+  background:#f5f4f0;
+  font-synthesis:none;
+  text-rendering:optimizeLegibility;
+  -webkit-font-smoothing:antialiased;
+  --ink:#202820;
+  --muted:#777e76;
+  --line:#e9e8e1;
+  --paper:#fffefa;
+  --green:#39785f;
+  --green-dark:#2f674f;
+  --green-pale:#e8f1eb;
+  --coral:#e58d72;
+  --shadow:0 12px 36px rgba(33,48,38,.045);
+}
