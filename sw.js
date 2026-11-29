@@ -1,4 +1,4 @@
-const CACHE = 'daymark-shell-v13';
+const CACHE = 'daymark-shell-v14';
 const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/modules/expenses.js', '/modules/habits.js', '/modules/todos.js', '/modules/calendar.js', '/modules/today-overview.js', '/styles/tokens.css', '/styles/layout.css', '/styles/responsive.css', '/styles/features/expenses.css', '/styles/features/habits.css', '/styles/features/today.css', '/styles/features/todos.css', '/styles/features/calendar.css', '/styles/features/history.css', '/styles/features/settings.css', '/styles/features/security.css', '/manifest.webmanifest', '/icon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -15,8 +15,11 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const requestUrl = new URL(event.request.url);
   if (requestUrl.origin !== self.location.origin) return;
-  event.respondWith(caches.match(event.request).then((cached) => cached || fetch(event.request).then((response) => {
-    if (response.ok) { const copy = response.clone(); caches.open(CACHE).then((cache) => cache.put(event.request, copy)); }
+  event.respondWith(fetch(event.request).then(async (response) => {
+    if (response.ok) {
+      const cache = await caches.open(CACHE);
+      await cache.put(event.request, response.clone());
+    }
     return response;
-  })));
+  }).catch(() => caches.match(event.request)));
 });

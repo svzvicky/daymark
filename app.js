@@ -490,7 +490,11 @@ async function init() {
   if (!('indexedDB' in window) || !window.crypto?.subtle) { document.body.innerHTML = '<main style="max-width:34rem;margin:10vh auto;padding:2rem;font:16px sans-serif"><h1>Daymark needs secure local storage</h1><p>Please open this app over HTTPS in a current version of Safari, Chrome, or Edge.</p></main>'; return; }
   state.db = await openDatabase();
   bindEvents();
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+      .then((registration) => registration.update())
+      .catch(() => {});
+  }
   const metadata = await getVaultMetadata();
   setLockScreen(!metadata);
   state.todoCheckInterval = setInterval(() => todosFeature.deliverDue().catch(() => {}), 15_000);
