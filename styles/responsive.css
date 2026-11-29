@@ -15,6 +15,7 @@
     grid-template-columns:1fr;
     gap:13px;
   }
+  .today-grid>.habit-card,.today-grid>.calendar-panel,.today-grid>.task-summary-card,.today-grid>.spending-summary-card{grid-column:1;grid-row:auto}
   .card {
     padding:19px;
     border-radius:16px;

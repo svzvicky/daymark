@@ -14,6 +14,8 @@ node server.js
 
 Then open `http://localhost:8000` in a browser. The server listens only on this laptop. For iPhone use, publish the static files to an HTTPS host, open the site in Safari, then use **Share → Add to Home Screen**. The app shell can load offline after its first successful visit.
 
+On `localhost`, Daymark opens without a passphrase for development. Records remain encrypted in IndexedDB. If an existing local vault has a different passphrase, unlock it once; Daymark then stores a local CryptoKey for later localhost sessions. This bypass does not apply to the production domain. Anyone with access to this local browser profile can open its localhost data, so use this mode for development data only.
+
 ## Deploy from GitHub to Netlify
 
 Connect this repository to a Netlify site. Use the repository root as the base directory, leave the build command blank, and set the publish directory to `.`. Daymark is a static app and needs no build step. Netlify will publish new commits from the connected production branch automatically.

@@ -1,4 +1,4 @@
-export function createCalendarFeature({ state, $, escapeHtml, prettyDate, formatMoney, formatClock, completeTodo }) {
+export function createCalendarFeature({ state, $, escapeHtml, prettyDate, onSelectionChange }) {
   const dateKey = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   const parseKey = (key) => {
     const [year, month, day] = key.split('-').map(Number);
@@ -10,6 +10,7 @@ export function createCalendarFeature({ state, $, escapeHtml, prettyDate, format
     state.calendarMonth = new Date(state.calendarMonth.getFullYear(), state.calendarMonth.getMonth() + offset, 1);
     state.calendarSelectedDate = dateKey(state.calendarMonth);
     render();
+    onSelectionChange();
   }
 
   function selectDay(key) {
@@ -17,6 +18,7 @@ export function createCalendarFeature({ state, $, escapeHtml, prettyDate, format
     const selected = parseKey(key);
     state.calendarMonth = new Date(selected.getFullYear(), selected.getMonth(), 1);
     render();
+    onSelectionChange();
   }
 
   function recordsForDay(key) {
@@ -47,40 +49,15 @@ export function createCalendarFeature({ state, $, escapeHtml, prettyDate, format
     $('#calendar-grid').innerHTML = cells.join('');
   }
 
-  function renderDay() {
-    const key = state.calendarSelectedDate;
-    const records = recordsForDay(key);
-    $('#calendar-day-title').textContent = prettyDate(key);
-    const sections = [];
-    if (records.todos.length) {
-      sections.push(`<section class="calendar-detail-group"><h3>To-dos</h3>${records.todos.map((item) => `<article class="calendar-detail-row ${item.completedAt ? 'completed' : ''}"><button class="remember-check" type="button" data-calendar-complete="${escapeHtml(item.id)}" aria-label="${item.completedAt ? 'Reopen' : 'Complete'} ${escapeHtml(item.title)}">${item.completedAt ? '✓' : ''}</button><div class="calendar-detail-copy"><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.dueTime ? formatClock(item.dueTime) : (item.remind ? 'Reminder set' : 'Due this day'))}${item.important ? ' · Important day' : ''}${item.remind && item.dueTime ? ' · Reminder set' : ''}</small>${item.note ? `<p>${escapeHtml(item.note)}</p>` : ''}</div></article>`).join('')}</section>`);
-    }
-    if (records.habits.length) {
-      sections.push(`<section class="calendar-detail-group"><h3>Habit check-ins</h3>${records.habits.map((item) => {
-        const name = item.habitName || state.settings.habits.find((habit) => habit.id === item.habitId)?.name || 'Habit';
-        const detail = item.kind === 'daily' ? (item.status === 'followed' ? `Followed${item.time ? ` at ${item.time}` : ''}` : 'Not followed') : ({ urge: 'Urge noted', handled: 'Moment handled', occurrence: 'Occurrence logged' }[item.kind] || 'Check-in');
-        return `<article class="calendar-detail-row"><span class="calendar-record-icon habit-dot" aria-hidden="true"></span><div class="calendar-detail-copy"><strong>${escapeHtml(name)}</strong><small>${escapeHtml(detail)}</small>${item.note ? `<p>${escapeHtml(item.note)}</p>` : ''}</div></article>`;
-      }).join('')}</section>`);
-    }
-    if (records.expenses.length) {
-      const total = records.expenses.reduce((sum, item) => sum + Number(item.amount), 0);
-      sections.push(`<section class="calendar-detail-group"><h3>Expenses <span>${escapeHtml(formatMoney(total))}</span></h3>${records.expenses.map((item) => `<article class="calendar-detail-row"><span class="calendar-record-icon expense-dot" aria-hidden="true"></span><div class="calendar-detail-copy"><strong>${escapeHtml(item.note?.trim() || item.category)}</strong><small>${escapeHtml(item.category)}</small></div><strong class="calendar-detail-amount">${escapeHtml(formatMoney(item.amount))}</strong></article>`).join('')}</section>`);
-    }
-    $('#calendar-day-details').innerHTML = sections.length ? sections.join('') : '<p class="empty-state">Nothing recorded for this day yet.</p>';
-  }
-
   function render() {
     if (!state.calendarMonth) state.calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
     if (!state.calendarSelectedDate) state.calendarSelectedDate = dateKey(new Date());
     renderGrid();
-    renderDay();
   }
 
   function handleClick(event) {
     const day = event.target.closest('[data-calendar-date]');
     if (day) { selectDay(day.dataset.calendarDate); return; }
-    const complete = event.target.closest('[data-calendar-complete]');
-    if (complete) completeTodo(complete.dataset.calendarComplete);
   }
 
   return { render, shiftMonth, selectDay, handleClick };

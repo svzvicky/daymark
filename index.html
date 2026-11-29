@@ -70,7 +70,7 @@
             <div class="day-orb" aria-hidden="true"><span id="day-number"></span><small>DAY</small></div>
           </div>
 
-          <div class="dashboard-grid">
+          <div class="dashboard-grid today-grid">
             <section class="card habit-card" id="habit-card" aria-labelledby="habit-heading">
               <div class="card-heading">
                 <div class="section-icon habit-icon" aria-hidden="true">✳</div>
@@ -97,9 +97,25 @@
               <div class="recent-entry" id="habit-recent"><span class="tiny-dot"></span><span>No check-ins yet. Start whenever you’re ready.</span></div>
             </section>
 
+            <div class="calendar-panel">
+              <section class="card calendar-card" aria-label="Monthly calendar">
+                <div class="calendar-panel-heading">
+                  <div><p class="eyebrow">YOUR MONTH</p><h2>Calendar</h2></div>
+                  <button class="text-button" id="calendar-today" type="button">Today</button>
+                </div>
+                <div class="calendar-toolbar">
+                  <button class="secondary-button calendar-arrow" id="calendar-previous" type="button" aria-label="Previous month">‹</button><h3 id="calendar-month-label"></h3><button class="secondary-button calendar-arrow" id="calendar-next" type="button" aria-label="Next month">›</button>
+                </div>
+                <div class="calendar-weekdays" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+                <div id="calendar-grid" class="calendar-grid" role="grid" aria-label="Days in selected month"></div>
+                <div class="calendar-legend" aria-label="Calendar markers"><span><i class="legend-dot todo-dot"></i>To-do</span><span><i class="legend-dot habit-dot"></i>Habit</span><span><i class="legend-dot expense-dot"></i>Expense</span><span><i class="legend-dot important-dot"></i>Important day</span></div>
+              </section>
+            </div>
+
             <section class="card today-summary-card task-summary-card" aria-labelledby="today-tasks-heading">
               <div class="card-heading compact-heading"><div><p class="eyebrow">NEXT STEPS</p><h2 id="today-tasks-heading">Things to do</h2></div><button class="text-button" data-go="remember">All to-dos <span aria-hidden="true">→</span></button></div>
-              <div id="today-todos" class="today-summary-list"></div>
+              <p class="selected-date-label" id="today-selected-date"></p>
+              <div id="today-todos" class="today-summary-list" aria-live="polite"></div>
             </section>
 
             <section class="card today-summary-card spending-summary-card" aria-labelledby="today-spending-heading">
@@ -107,22 +123,6 @@
               <strong class="today-spending-total" id="overview-today-total">€0.00</strong>
               <button class="text-button" data-go="expenses">Open expenses <span aria-hidden="true">→</span></button>
             </section>
-          </div>
-          <div class="calendar-section-heading">
-            <div><p class="eyebrow">YOUR MONTH</p><h2>Calendar</h2><p>Select a date to see what’s planned or recorded.</p></div>
-          </div>
-          <section class="card calendar-card" aria-label="Monthly calendar">
-            <div class="calendar-toolbar">
-              <div class="calendar-month-controls"><button class="secondary-button calendar-arrow" id="calendar-previous" type="button" aria-label="Previous month">‹</button><h2 id="calendar-month-label"></h2><button class="secondary-button calendar-arrow" id="calendar-next" type="button" aria-label="Next month">›</button></div>
-              <button class="text-button" id="calendar-today" type="button">Today</button>
-            </div>
-            <div class="calendar-weekdays" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
-            <div id="calendar-grid" class="calendar-grid" role="grid" aria-label="Days in selected month"></div>
-            <div class="calendar-legend" aria-label="Calendar markers"><span><i class="legend-dot todo-dot"></i>To-do</span><span><i class="legend-dot habit-dot"></i>Habit</span><span><i class="legend-dot expense-dot"></i>Expense</span><span><i class="legend-dot important-dot"></i>Important day</span></div>
-          </section>
-          <section class="card calendar-day-card" aria-labelledby="calendar-day-title">
-            <div class="card-heading compact-heading"><div><p class="eyebrow">SELECTED DAY</p><h2 id="calendar-day-title"></h2></div></div>
-            <div id="calendar-day-details" class="calendar-day-details"></div>
           </section>
         </section>
 

@@ -12,6 +12,9 @@ const STORE_SETTINGS = 'settings';
 const STORE_SECURITY = 'security';
 const STORE_TODOS = 'reminders';
 const KDF_ITERATIONS = 600000;
+const LOCAL_DEVELOPMENT = ['localhost', '127.0.0.1', '::1', '[::1]'].includes(location.hostname.toLowerCase()) || location.hostname.toLowerCase().endsWith('.localhost');
+const LOCAL_DEV_PASSPHRASE = 'daymark-local-development-vault-only';
+const LOCAL_DEV_KEY_RECORD = 'local-development-key';
 const VAULT_CHECK = 'daymark-private-vault-v1';
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -112,6 +115,11 @@ function rawPutMany(storeNames, recordsByStore, clearStores = []) {
   });
 }
 
+function saveLocalDevelopmentKey(key) {
+  if (!LOCAL_DEVELOPMENT) return Promise.resolve();
+  return rawPutMany([STORE_SECURITY], { [STORE_SECURITY]: [{ key: LOCAL_DEV_KEY_RECORD, cryptoKey: key }] });
+}
+
 async function allFrom(storeName) {
   return Promise.all((await rawAllFrom(storeName)).map((record) => decryptRecord(storeName, record)));
 }
@@ -170,12 +178,14 @@ async function createVault(passphrase) {
   const verifyCipherText = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: verifyIv }, key, encoder.encode(VAULT_CHECK));
   const metadata = { key: 'vault', salt: toBase64(salt), iterations: KDF_ITERATIONS, verifyIv: toBase64(verifyIv), verifyCipherText: toBase64(verifyCipherText) };
   const [expenses, habits, settings, reminders] = await Promise.all([rawAllFrom(STORE_EXPENSES), rawAllFrom(STORE_HABITS), rawAllFrom(STORE_SETTINGS), rawAllFrom(STORE_TODOS)]);
+  const securityRecords = [metadata];
+  if (LOCAL_DEVELOPMENT) securityRecords.push({ key: LOCAL_DEV_KEY_RECORD, cryptoKey: key });
   const encrypted = {
     [STORE_EXPENSES]: await Promise.all(expenses.map((record) => encryptRecord(STORE_EXPENSES, record, key))),
     [STORE_HABITS]: await Promise.all(habits.map((record) => encryptRecord(STORE_HABITS, record, key))),
     [STORE_SETTINGS]: await Promise.all(settings.map((record) => encryptRecord(STORE_SETTINGS, record, key))),
     [STORE_TODOS]: await Promise.all(reminders.map((record) => encryptRecord(STORE_TODOS, record, key))),
-    [STORE_SECURITY]: [metadata]
+    [STORE_SECURITY]: securityRecords
   };
   await rawPutMany([STORE_EXPENSES, STORE_HABITS, STORE_SETTINGS, STORE_TODOS, STORE_SECURITY], encrypted, [STORE_EXPENSES, STORE_HABITS, STORE_SETTINGS, STORE_TODOS]);
   state.cryptoKey = key;
@@ -186,7 +196,35 @@ async function unlockVault(passphrase, metadata) {
   const verified = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromBase64(metadata.verifyIv) }, key, fromBase64(metadata.verifyCipherText));
   if (decoder.decode(verified) !== VAULT_CHECK) throw new Error('Incorrect passphrase.');
   state.cryptoKey = key;
+  if (LOCAL_DEVELOPMENT) await saveLocalDevelopmentKey(key).catch(() => {});
   return key;
+}
+
+async function tryLocalDevelopmentUnlock(metadata) {
+  if (!LOCAL_DEVELOPMENT) return false;
+  if (!metadata) {
+    await createVault(LOCAL_DEV_PASSPHRASE);
+    return true;
+  }
+
+  const savedKey = await rawGet(STORE_SECURITY, LOCAL_DEV_KEY_RECORD);
+  if (savedKey?.cryptoKey) {
+    try {
+      const verified = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromBase64(metadata.verifyIv) }, savedKey.cryptoKey, fromBase64(metadata.verifyCipherText));
+      if (decoder.decode(verified) === VAULT_CHECK) {
+        state.cryptoKey = savedKey.cryptoKey;
+        return true;
+      }
+    } catch { /* A stale local development key falls through to the development vault key. */ }
+  }
+
+  try {
+    await unlockVault(LOCAL_DEV_PASSPHRASE, metadata);
+    return true;
+  } catch {
+    state.cryptoKey = null;
+    return false;
+  }
 }
 
 async function handleLockSubmit(event) {
@@ -229,12 +267,14 @@ async function handleLockSubmit(event) {
 }
 
 function resetLockTimer() {
+  if (LOCAL_DEVELOPMENT) return;
   if (!state.cryptoKey) return;
   clearTimeout(state.lockTimer);
   state.lockTimer = setTimeout(lockApp, 60_000);
 }
 
 function lockApp() {
+  if (LOCAL_DEVELOPMENT) return;
   if (!state.cryptoKey) return;
   clearTimeout(state.lockTimer);
   if ($('#habit-dialog').open) $('#habit-dialog').close();
@@ -304,6 +344,7 @@ function expenseRow(item) { return renderExpenseRow(item, expenseModuleContext()
 function renderWeekChart() { return renderWeekChartModule(expenseModuleContext()); }
 function renderExpenses() { return renderExpensesModule({ ...expenseModuleContext(), expenseRow, renderWeekChart }); }
 function submitExpense(event) { return submitExpenseModule(event, expenseModuleContext()); }
+function renderSelectedDayTodos() { renderTodayOverview({ state, $, escapeHtml, localDateKey, prettyDate, formatClock, formatMoney, selectedDate: state.calendarSelectedDate }); }
 
 function renderHistory() {
   const container = $('#history-content');
@@ -369,10 +410,10 @@ async function refresh() {
   }
   renderHeader();
   habitsFeature.render();
-  renderTodayOverview({ state, $, escapeHtml, localDateKey, prettyDate, formatClock });
+  calendarFeature.render();
+  renderSelectedDayTodos();
   renderExpenses();
   todosFeature.render();
-  calendarFeature.render();
   if ($('#history-view').classList.contains('active')) renderHistory();
 }
 
@@ -462,7 +503,6 @@ function bindEvents() {
   $('#calendar-next').addEventListener('click', () => calendarFeature.shiftMonth(1));
   $('#calendar-today').addEventListener('click', () => calendarFeature.selectDay(localDateKey()));
   $('#calendar-grid').addEventListener('click', (event) => calendarFeature.handleClick(event));
-  $('#calendar-day-details').addEventListener('click', (event) => calendarFeature.handleClick(event));
   $('#remember-filter').addEventListener('click', () => { state.todoFilter = state.todoFilter === 'open' ? 'completed' : 'open'; todosFeature.render(); });
   $('#remember-list').addEventListener('click', (event) => {
     const complete = event.target.closest('[data-complete-reminder]');
@@ -484,7 +524,7 @@ function bindEvents() {
 
 const habitsFeature = createHabitsFeature({ state, $, $$, escapeHtml, getWeekKeys, localDateKey, formatClock, prettyDate, put, saveSetting, refresh, showToast });
 const todosFeature = createTodosFeature({ state, $, escapeHtml, localDateKey, prettyDate, formatClock, put, refresh, showToast, deleteRecord });
-const calendarFeature = createCalendarFeature({ state, $, escapeHtml, prettyDate, formatMoney, formatClock, completeTodo: (id) => todosFeature.toggle(id).catch(() => showToast('Could not update this item.')) });
+const calendarFeature = createCalendarFeature({ state, $, escapeHtml, prettyDate, onSelectionChange: renderSelectedDayTodos });
 
 async function init() {
   if (!('indexedDB' in window) || !window.crypto?.subtle) { document.body.innerHTML = '<main style="max-width:34rem;margin:10vh auto;padding:2rem;font:16px sans-serif"><h1>Daymark needs secure local storage</h1><p>Please open this app over HTTPS in a current version of Safari, Chrome, or Edge.</p></main>'; return; }
@@ -496,7 +536,15 @@ async function init() {
       .catch(() => {});
   }
   const metadata = await getVaultMetadata();
-  setLockScreen(!metadata);
+  const localDevUnlocked = LOCAL_DEVELOPMENT && await tryLocalDevelopmentUnlock(metadata);
+  if (localDevUnlocked) {
+    $('#lock-screen').hidden = true;
+    $('.app-shell').hidden = false;
+    await refresh();
+    await todosFeature.deliverDue();
+  } else {
+    setLockScreen(!metadata);
+  }
   state.todoCheckInterval = setInterval(() => todosFeature.deliverDue().catch(() => {}), 15_000);
   setTimeout(() => $('#lock-password').focus(), 50);
 }
