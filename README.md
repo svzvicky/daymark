@@ -1,5 +1,7 @@
 # Daymark
 
+[![Netlify Status](https://api.netlify.com/api/v1/badges/0ac4eeb2-2642-42de-87f4-bef297ab535f/deploy-status)](https://app.netlify.com/projects/daymark-thebillionbrain/deploys)
+
 A small, iPhone-first personal tracker for habits, expenses, and to-dos. The first version has no account, analytics, or AI connection.
 
 ## Run locally
